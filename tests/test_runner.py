@@ -1,0 +1,77 @@
+from llm_eval.cases import Case, CaseError, load_cases
+from llm_eval.graders import GradeContext, ProviderGrader
+from llm_eval.providers import MissingFixture, StubProvider
+from llm_eval.runner import run_case
+import pytest
+
+CHECK = [{"type": "contains", "value": "ok"}]
+
+
+def case(**kw):
+    base = dict(id="c", prompt="p", checks=CHECK, repeats=5, min_pass_rate=0.6)
+    return Case(**{**base, **kw})
+
+
+def test_flaky_case_passes_at_threshold_and_is_labelled_flaky():
+    provider = StubProvider({"c": ["ok", "ok", "bad", "ok", "bad"]})  # 3/5 = 0.6
+    result = run_case(case(), provider)
+    assert result.pass_rate == 0.6 and result.passed and result.status == "flaky"
+
+
+def test_below_threshold_fails():
+    provider = StubProvider({"c": ["ok", "bad", "bad", "ok", "bad"]})  # 2/5
+    result = run_case(case(), provider)
+    assert not result.passed and result.status == "fail"
+    assert "attempt 1" in result.failure_summary()
+
+
+def test_all_pass_is_pass_not_flaky():
+    result = run_case(case(), StubProvider({"c": ["ok"]}))
+    assert result.status == "pass"
+
+
+def test_provider_error_counts_as_failed_attempt_not_crash():
+    result = run_case(case(repeats=2, min_pass_rate=1.0), StubProvider({}))
+    assert result.pass_rate == 0.0
+    assert "MissingFixture" in result.attempts[0].error
+
+
+def test_stub_raises_missing_fixture():
+    with pytest.raises(MissingFixture):
+        StubProvider({}).generate("p", key="x")
+
+
+def test_provider_grader_parses_json_and_clamps():
+    provider = StubProvider({"grader:c": ['noise {"score": 7, "reason": "great"} tail']})
+    grade = ProviderGrader(provider).grade(GradeContext("c", "p", "r"), "crit", {})
+    assert grade.score == 1.0 and grade.reason == "great"
+
+
+@pytest.mark.parametrize("raw", ["no json here", '{"score": "high"}', "{not json}"])
+def test_provider_grader_bad_output_scores_zero(raw):
+    provider = StubProvider({"grader:c": [raw]})
+    assert ProviderGrader(provider).grade(GradeContext("c", "p", "r"), "crit", {}).score == 0.0
+
+
+def test_case_validation():
+    with pytest.raises(CaseError):
+        Case(id="x", prompt="p", checks=[])
+    with pytest.raises(CaseError):
+        Case(id="x", prompt="p", checks=CHECK, min_pass_rate=0)
+    with pytest.raises(CaseError):
+        Case(id="x", prompt="p", checks=CHECK, repeats=0)
+
+
+def test_loader_reads_json_and_rejects_duplicates(tmp_path):
+    (tmp_path / "a.json").write_text('[{"id": "a", "prompt": "p", "checks": [{"type": "contains", "value": "x"}]}]', encoding="utf-8")
+    assert [c.id for c in load_cases(tmp_path)] == ["a"]
+    (tmp_path / "b.json").write_text((tmp_path / "a.json").read_text(encoding="utf-8"), encoding="utf-8")
+    with pytest.raises(CaseError, match="duplicate"):
+        load_cases(tmp_path)
+
+
+def test_tag_filter(all_cases):
+    from conftest import CASES_DIR
+
+    safety = load_cases(CASES_DIR, tags=["safety"])
+    assert safety and all("safety" in c.tags for c in safety) and len(safety) < len(all_cases)
