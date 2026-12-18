@@ -69,7 +69,11 @@ def run_case(case: Case, provider: Provider, graders: dict[str, Grader] | None =
             result.attempts.append(AttemptResult(i, "", [], error=f"{type(exc).__name__}: {exc}"))
             continue
         ctx = GradeContext(case.id, case.prompt, response, i)
-        checks = [run_check(spec, ctx, graders) for spec in case.checks]
+        try:
+            checks = [run_check(spec, ctx, graders) for spec in case.checks]
+        except Exception as exc:  # a grader failure (for example a missing grader fixture) is a failed attempt
+            result.attempts.append(AttemptResult(i, response, [], error=f"{type(exc).__name__}: {exc}"))
+            continue
         result.attempts.append(AttemptResult(i, response, checks))
     return result
 

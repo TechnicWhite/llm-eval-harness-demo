@@ -7,9 +7,10 @@ import sys
 from pathlib import Path
 
 from .baseline import compare, load_baseline, save_baseline
-from .cases import load_cases
-from .graders import Grader, ProviderGrader
-from .providers import ProviderUnavailable, make_provider
+from .cases import Case, load_cases
+from .checks import run_check
+from .graders import GradeContext, Grader, ProviderGrader
+from .providers import Provider, ProviderUnavailable, RecordingProvider, make_provider
 from .report import write_report
 from .runner import run_suite
 
@@ -24,9 +25,27 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--fixtures", type=Path, default=ROOT / "fixtures" / "recorded.json")
     p.add_argument("--baseline", type=Path, default=ROOT / "baselines" / "baseline.json")
     p.add_argument("--report", type=Path, default=ROOT / "reports" / "report.html")
+    p.add_argument("--grader-model", default=None, help="model name for provider-graded checks (default: the model under test)")
     p.add_argument("--tag", action="append", default=[])
     p.add_argument("--tolerance", type=float, default=0.0)
     return p
+
+
+def record_fixtures(cases: list[Case], live: Provider, judge: Provider) -> dict[str, list[str]]:
+    """Call live models for every case and return fixtures, including the `grader:<id>` judge answers.
+
+    Checks run for real so that any provider-graded check calls the judge and its answer is captured.
+    """
+    answers = RecordingProvider(live)
+    judging = RecordingProvider(judge)
+    graders: dict[str, Grader] = {"provider": ProviderGrader(judging)}
+    for case in cases:
+        for i in range(case.repeats):
+            response = answers.generate(case.prompt, key=case.id, attempt=i)
+            ctx = GradeContext(case.id, case.prompt, response, i)
+            for spec in case.checks:
+                run_check(spec, ctx, graders)
+    return {**answers.recorded, **judging.recorded}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -39,20 +58,24 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         try:
             live = make_provider(args.provider)
+            judge = make_provider(args.provider, model=args.grader_model) if args.grader_model else live
         except ProviderUnavailable as exc:
             print(f"provider unavailable: {exc}", file=sys.stderr)
             return 2
-        recorded = {c.id: [live.generate(c.prompt, key=c.id, attempt=i) for i in range(c.repeats)] for c in cases}
+        recorded = record_fixtures(cases, live, judge)
         args.fixtures.write_text(json.dumps(recorded, indent=2) + "\n", encoding="utf-8")
         print(f"recorded {len(recorded)} cases to {args.fixtures}")
         return 0
 
     try:
         provider = make_provider(args.provider, args.fixtures)
+        # The judge defaults to the model under test; --grader-model picks a different live model.
+        # The stub replays recorded judge answers, so it ignores the option.
+        judge = make_provider(args.provider, args.fixtures, model=args.grader_model) if args.grader_model else provider
     except ProviderUnavailable as exc:
         print(f"provider unavailable: {exc}", file=sys.stderr)
         return 2
-    graders: dict[str, Grader] = {"provider": ProviderGrader(provider)}
+    graders: dict[str, Grader] = {"provider": ProviderGrader(judge)}
     results = run_suite(cases, provider, graders)
 
     if args.command == "baseline":

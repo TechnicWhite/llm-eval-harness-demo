@@ -116,8 +116,25 @@ class AnthropicProvider:
         return "".join(block.get("text", "") for block in body.get("content", []))
 
 
-def make_provider(name: str, fixtures: Path | None = None) -> Provider:
-    """Build a provider by name. Unknown or unavailable providers raise ProviderUnavailable."""
+class RecordingProvider:
+    """Wraps a provider and keeps every response by key, in call order, for writing a fixtures file."""
+
+    def __init__(self, inner: Provider):
+        self.inner = inner
+        self.name = inner.name
+        self.recorded: dict[str, list[str]] = {}
+
+    def generate(self, prompt: str, *, key: str, attempt: int = 0) -> str:
+        text = self.inner.generate(prompt, key=key, attempt=attempt)
+        self.recorded.setdefault(key, []).append(text)
+        return text
+
+
+def make_provider(name: str, fixtures: Path | None = None, model: str | None = None) -> Provider:
+    """Build a provider by name. Unknown or unavailable providers raise ProviderUnavailable.
+
+    `model` overrides the live model name; the stub replays fixtures and ignores it.
+    """
     if name == "stub":
         if fixtures is None:
             raise ProviderUnavailable("the stub provider needs a fixtures file")
@@ -125,7 +142,7 @@ def make_provider(name: str, fixtures: Path | None = None) -> Provider:
     if name == "ollama":
         if not OllamaProvider.available():
             raise ProviderUnavailable("no Ollama server answered on localhost")
-        return OllamaProvider()
+        return OllamaProvider(model=model)
     if name == "anthropic":
-        return AnthropicProvider()
+        return AnthropicProvider(model=model)
     raise ProviderUnavailable(f"unknown provider '{name}'")
