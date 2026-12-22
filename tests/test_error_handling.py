@@ -94,7 +94,25 @@ def test_cli_record_writes_grader_entries(monkeypatch, tmp_path, one_judged_case
     assert set(json.loads(out.read_text(encoding="utf-8"))) == {"j", "grader:j"}
 
 
-@pytest.mark.parametrize("name, expected", [("anthropic", 1), ("typo", 1), ("stub", 0)])  # stub is the control
+def test_cli_record_keeps_finished_cases_when_one_fails(monkeypatch, tmp_path, capsys):
+    class Breaks(FakeLive):
+        def generate(self, prompt, *, key, attempt=0, system=""):
+            if key == "bad" and attempt == 1:
+                raise TimeoutError("no reply")
+            return super().generate(prompt, key=key, attempt=attempt, system=system)
+
+    monkeypatch.setattr(cli, "make_provider", lambda name, fixtures=None, model=None: Breaks(name, model))
+    cases = tmp_path / "c.json"
+    cases.write_text(json.dumps([{"id": i, "prompt": "p", "checks": PLAIN, "repeats": 2} for i in ("a", "bad", "z")]), encoding="utf-8")
+    out = tmp_path / "fx.json"
+    out.write_text('{"bad": ["earlier", "earlier"]}', encoding="utf-8")
+    assert main(["record", "--provider", "ollama", "--cases", str(cases), "--fixtures", str(out)]) == 1
+    # The half-recorded case keeps its earlier recording; the cases before and after it are saved.
+    assert json.loads(out.read_text(encoding="utf-8")) == {"bad": ["earlier", "earlier"], "a": ["ok", "ok"], "z": ["ok", "ok"]}
+    assert "bad: TimeoutError" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("name, expected",[("anthropic", 1), ("typo", 1), ("stub", 0)])  # stub is the control
 def test_pytest_fails_when_the_named_provider_is_unavailable(monkeypatch, name, expected):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     suite = str(ROOT / "tests" / "test_eval_suite.py")

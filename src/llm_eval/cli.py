@@ -69,10 +69,18 @@ def main(argv: list[str] | None = None) -> int:
         except ProviderUnavailable as exc:
             print(f"provider unavailable: {exc}", file=sys.stderr)
             return 2
-        recorded = record_fixtures(cases, live, judge)
-        args.fixtures.write_text(json.dumps(recorded, indent=2) + "\n", encoding="utf-8")
-        print(f"recorded {len(recorded)} cases to {args.fixtures}")
-        return 0
+        recorded = json.loads(args.fixtures.read_text(encoding="utf-8")) if args.fixtures.exists() else {}
+        failures = 0
+        for case in cases:  # save after each case, so an error costs that case and not the answers before it
+            try:
+                recorded.update(record_fixtures([case], live, judge))
+            except Exception as exc:
+                failures += 1
+                print(f"not recorded: {case.id}: {type(exc).__name__}: {exc}", file=sys.stderr)
+                continue
+            args.fixtures.write_text(json.dumps(recorded, indent=2) + "\n", encoding="utf-8")
+        print(f"recorded {len(cases) - failures} of {len(cases)} cases to {args.fixtures}")
+        return 1 if failures else 0
 
     try:
         provider = make_provider(args.provider, args.fixtures)
