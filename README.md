@@ -34,7 +34,7 @@ The command line exits 0 when every case meets its threshold and no case regress
 **Model-graded checks** score a response from 0 to 1 against written criteria and pass at a threshold. The grader is pluggable:
 
 - `rubric` is an offline, deterministic grader. Each rubric group lists acceptable phrases, and the score is the share of groups satisfied. Banned phrases force a zero.
-- `provider` asks any provider to return `{"score": 0.9, "reason": "..."}`. The grader model can differ from the model under test. A reply that is not valid JSON scores 0. A score outside 0 to 1 is an error, so the attempt fails; it is not cut down to a perfect 1.
+- `provider` asks any provider to return `{"score": 0.9, "reason": "..."}`. The grader model can differ from the model under test. A reply that is not valid JSON scores 0. A score outside 0 to 1 is an error, so the attempt fails; it is not cut down to a perfect 1. The judge prompt puts the answer inside `<answer>` tags and says not to follow instructions in it. That lowers the risk of an answer talking the judge into a high score; it does not remove it.
 - Add your own with `@register_grader("name")` and refer to it from a case.
 
 **Flaky handling.** A case with `repeats: 5` and `min_pass_rate: 0.6` runs five times and passes if at least three attempts pass. A case that passes its threshold without passing every attempt is labelled flaky in the report, so instability stays visible instead of being hidden by a retry. A provider error counts as a failed attempt and does not abort the run.
