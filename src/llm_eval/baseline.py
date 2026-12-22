@@ -37,11 +37,12 @@ def compare(results: list[CaseResult], baseline: dict[str, float], tolerance: fl
     deltas = []
     for r in results:
         prior = baseline.get(r.case.id)
+        current = round(r.pass_rate, 4)  # the baseline is saved to 4 places, so compare at 4 places
         if prior is None:
             kind = "new"
-        elif r.pass_rate < prior - tolerance:
+        elif current < round(prior - tolerance, 4):
             kind = "regression"
-        elif r.pass_rate > prior + tolerance:
+        elif current > round(prior + tolerance, 4):
             kind = "improvement"
         else:
             kind = "unchanged"

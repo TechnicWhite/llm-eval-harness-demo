@@ -4,11 +4,12 @@ import pytest
 from conftest import BASELINE, CASES_DIR, FIXTURES
 
 from llm_eval.baseline import compare, load_baseline, save_baseline
+from llm_eval.cases import Case
 from llm_eval.cli import main
 from llm_eval.graders import ProviderGrader
 from llm_eval.providers import StubProvider
 from llm_eval.report import render_report
-from llm_eval.runner import run_suite
+from llm_eval.runner import run_case, run_suite
 
 
 def test_baseline_roundtrip_and_regression_detection(all_cases, tmp_path):
@@ -29,6 +30,20 @@ def test_tolerance_absorbs_small_drop(all_cases):
     assert compare(results, {"math_word_problem": 0.9}, tolerance=0.0)[0].is_regression
 
 
+def test_same_result_as_a_rounded_baseline_is_unchanged(tmp_path):
+    case = Case(id="c", prompt="p", checks=[{"type": "contains", "value": "ok"}], repeats=3, min_pass_rate=0.6)
+    results = [run_case(case, StubProvider({"c": ["ok", "ok", "bad"]}))]  # 2 of 3 is saved as 0.6667
+    save_baseline(results, tmp_path / "b.json")
+    assert compare(results, load_baseline(tmp_path / "b.json"))[0].kind == "unchanged"
+
+
+def test_drop_equal_to_the_tolerance_is_not_a_regression():
+    case = Case(id="c", prompt="p", checks=[{"type": "contains", "value": "ok"}], repeats=5, min_pass_rate=0.6)
+    results = [run_case(case, StubProvider({"c": ["ok", "ok", "ok", "bad", "bad"]}))]  # 0.8 - 0.2 is 0.6000000000000001
+    assert compare(results, {"c": 0.8}, tolerance=0.2)[0].kind == "unchanged"
+    assert compare(results, {"c": 0.8}, tolerance=0.1)[0].kind == "regression"  # control
+
+
 def test_new_case_is_not_a_regression(all_cases):
     results = run_suite(all_cases[:1], StubProvider.from_file(FIXTURES), {})
     assert compare(results, {})[0].kind == "new"
@@ -40,9 +55,6 @@ def test_committed_baseline_covers_every_case(all_cases):
 
 def test_report_contains_cases_escapes_html_and_is_self_contained(all_cases):
     provider = StubProvider({"c": ["<script>alert(1)</script>"]})
-    from llm_eval.cases import Case
-    from llm_eval.runner import run_case
-
     result = run_case(Case(id="c", prompt="p", checks=[{"type": "contains", "value": "zzz"}]), provider)
     html = render_report([result], compare([result], {"c": 1.0}))
     assert "<script>alert" not in html and "&lt;script&gt;" in html

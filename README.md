@@ -39,7 +39,7 @@ The command line exits 0 when every case meets its threshold and no case regress
 
 **Flaky handling.** A case with `repeats: 5` and `min_pass_rate: 0.6` runs five times and passes if at least three attempts pass. A case that passes its threshold without passing every attempt is labelled flaky in the report, so instability stays visible instead of being hidden by a retry. A provider error counts as a failed attempt and does not abort the run.
 
-**Baselines.** `baselines/baseline.json` stores a pass rate per case. A case regresses when its pass rate falls below the baseline by more than a tolerance (default 0). New cases are reported as new, not as failures. The pytest suite fails on any regression.
+**Baselines.** `baselines/baseline.json` stores a pass rate per case, rounded to 4 places, and both sides are rounded the same way before they are compared. A case regresses when its pass rate falls below the baseline by more than a tolerance (default 0). New cases are reported as new, not as failures. The pytest suite fails on any regression.
 
 **Report.** `reports/report.html` is a single file with no scripts or external assets. It shows summary counts, a pass-rate bar per case with the threshold marked, the baseline delta, and every attempt with the response and each check result. `docs/report_failing.png` shows the report for a run where every case fails.
 
