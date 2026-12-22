@@ -8,12 +8,12 @@ The default setup is fully offline. A stub provider replays recorded responses f
 
 ## Quick start
 
-    pip install pyyaml pytest
+    pip install -e ".[dev]"               # from the root of this repo
     python -m pytest                      # offline, uses recorded responses
     python -m llm_eval run                # writes reports/report.html
     python -m llm_eval baseline           # re-save the baseline after an intended change
 
-Set `PYTHONPATH=src` if you run the module without pytest, or install the project with `pip install -e .`.
+To run without installing the project, install `pyyaml` and `pytest` and set `PYTHONPATH=src`.
 
 The command line exits 0 when every case meets its threshold and no case regressed, 1 when something failed or regressed, and 2 when nothing could be tested: a requested provider is not available, a case file is malformed, or no case matched.
 
@@ -78,4 +78,4 @@ An evaluation harness that cannot fail is worthless, so `tests/test_negative_con
 
 ## Limits
 
-The schema validator is a deliberately small subset, not full JSON Schema. The rubric grader is keyword based and is a stand-in for a real judge model. Pass-rate thresholds on a handful of repeats are coarse; for a production suite, raise `repeats` and track confidence over time.
+The schema validator is a deliberately small subset, not full JSON Schema, and it ignores keywords it does not know, such as `pattern` or `minLength`. Two provider-graded checks in one case share one recorded answer on replay, so use one per case. The command line skips the baseline comparison when the baseline file is missing, and does not report a case that is in the baseline but no longer in the suite; the pytest suite checks the committed files for that. The rubric grader is keyword based and is a stand-in for a real judge model. Pass-rate thresholds on a handful of repeats are coarse; for a production suite, raise `repeats` and track confidence over time.
