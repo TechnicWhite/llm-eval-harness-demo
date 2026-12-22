@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from .baseline import compare, load_baseline, save_baseline
-from .cases import Case, load_cases
+from .cases import Case, CaseError, load_cases
 from .checks import run_check
 from .graders import GradeContext, Grader, ProviderGrader
 from .providers import Provider, ProviderUnavailable, RecordingProvider, make_provider
@@ -50,7 +50,14 @@ def record_fixtures(cases: list[Case], live: Provider, judge: Provider) -> dict[
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    cases = load_cases(args.cases, args.tag)
+    try:
+        cases = load_cases(args.cases, args.tag)
+    except CaseError as exc:
+        print(f"case file error: {exc}", file=sys.stderr)
+        return 2
+    if not cases:  # an empty run would otherwise print "0/0 cases passed" and exit 0
+        print(f"no cases to run in {args.cases} (tags: {args.tag or 'any'})", file=sys.stderr)
+        return 2
 
     if args.command == "record":
         if args.provider == "stub":

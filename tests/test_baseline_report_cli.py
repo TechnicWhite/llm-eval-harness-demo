@@ -1,5 +1,6 @@
 import json
 
+import pytest
 from conftest import BASELINE, CASES_DIR, FIXTURES
 
 from llm_eval.baseline import compare, load_baseline, save_baseline
@@ -59,6 +60,20 @@ def test_cli_run_exit_codes_and_report(tmp_path):
     fixtures["refund_window"] = ["never"]
     bad.write_text(json.dumps(fixtures), encoding="utf-8")
     assert main(["run", "--fixtures", str(bad), "--report", str(report)]) == 1
+
+
+@pytest.mark.parametrize("command", ["run", "baseline"])
+def test_cli_with_no_matching_case_exits_2_and_writes_nothing(command, tmp_path):
+    out = tmp_path / "base.json"
+    assert main([command, "--tag", "typo", "--baseline", str(out), "--report", str(tmp_path / "r.html")]) == 2
+    assert not list(tmp_path.iterdir())
+
+
+def test_cli_broken_case_file_exits_2(tmp_path, capsys):
+    path = tmp_path / "c.json"
+    path.write_text('[{"id": "a", "prompt": "p", "checks": [{"type": "length", "max_word": 1}]}]', encoding="utf-8")
+    assert main(["run", "--cases", str(path), "--report", str(tmp_path / "r.html")]) == 2
+    assert "max_word" in capsys.readouterr().err
 
 
 def test_cli_baseline_command(tmp_path):

@@ -15,7 +15,7 @@ The default setup is fully offline. A stub provider replays recorded responses f
 
 Set `PYTHONPATH=src` if you run the module without pytest, or install the project with `pip install -e .`.
 
-The command line exits 0 when every case meets its threshold and no case regressed, 1 when something failed or regressed, and 2 when a requested provider is not available.
+The command line exits 0 when every case meets its threshold and no case regressed, 1 when something failed or regressed, and 2 when nothing could be tested: a requested provider is not available, a case file is malformed, or no case matched.
 
 ## How it works
 
