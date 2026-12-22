@@ -63,6 +63,7 @@ class Case:
     repeats: int = 1
     min_pass_rate: float = 1.0
     description: str = ""
+    system: str = ""  # set once per case file, shared by its cases
 
     def __post_init__(self) -> None:
         if not self.id:
@@ -77,7 +78,7 @@ class Case:
             _validate_check(self.id, check)
 
 
-def _from_dict(raw: dict[str, Any], source: str) -> Case:
+def _from_dict(raw: dict[str, Any], source: str, system: str = "") -> Case:
     _reject_unknown(f"{source}: case {raw.get('id')}", raw, CASE_KEYS)
     try:
         return Case(
@@ -88,6 +89,7 @@ def _from_dict(raw: dict[str, Any], source: str) -> Case:
             repeats=int(raw.get("repeats", 1)),
             min_pass_rate=float(raw.get("min_pass_rate", 1.0)),
             description=str(raw.get("description", "")),
+            system=system,
         )
     except KeyError as exc:
         raise CaseError(f"{source}: missing required field {exc}") from exc
@@ -96,11 +98,14 @@ def _from_dict(raw: dict[str, Any], source: str) -> Case:
 def load_file(path: Path) -> list[Case]:
     text = Path(path).read_text(encoding="utf-8")
     data = json.loads(text) if str(path).endswith(".json") else yaml.safe_load(text)
+    system = ""
     if isinstance(data, dict):
+        _reject_unknown(str(path), data, {"cases", "system"})
+        system = str(data.get("system") or "")
         data = data.get("cases", [])
     if not isinstance(data, list):
         raise CaseError(f"{path}: expected a list of cases")
-    return [_from_dict(item, str(path)) for item in data]
+    return [_from_dict(item, str(path), system) for item in data]
 
 
 def load_cases(location: Path, tags: list[str] | None = None) -> list[Case]:

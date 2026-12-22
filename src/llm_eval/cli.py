@@ -41,7 +41,7 @@ def record_fixtures(cases: list[Case], live: Provider, judge: Provider) -> dict[
     graders: dict[str, Grader] = {"provider": ProviderGrader(judging)}
     for case in cases:
         for i in range(case.repeats):
-            response = answers.generate(case.prompt, key=case.id, attempt=i)
+            response = answers.generate(case.prompt, key=case.id, attempt=i, system=case.system)
             ctx = GradeContext(case.id, case.prompt, response, i)
             for spec in case.checks:
                 run_check(spec, ctx, graders)

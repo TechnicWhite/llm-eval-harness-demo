@@ -21,6 +21,8 @@ The command line exits 0 when every case meets its threshold and no case regress
 
 **Cases are data.** Each case is a YAML or JSON entry with an id, a prompt, tags, a list of checks, and optionally `repeats` and `min_pass_rate`. See `cases/support_assistant.yaml`. The loader rejects an unknown field, an unknown check type, a misspelled check key, and a check with nothing to test, because a check that tests nothing always passes.
 
+**System prompt.** A case file can start with an optional `system` text that applies to all of its cases. Both live providers send it with each prompt, so the model under test knows the refund policy it is asked about and has instructions to protect. The judge does not receive it, and the stub ignores it.
+
 **Deterministic checks** need no model:
 
 | Type | Passes when |

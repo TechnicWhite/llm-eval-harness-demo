@@ -64,7 +64,7 @@ def run_case(case: Case, provider: Provider, graders: dict[str, Grader] | None =
     result = CaseResult(case)
     for i in range(case.repeats):
         try:
-            response = provider.generate(case.prompt, key=case.id, attempt=i)
+            response = provider.generate(case.prompt, key=case.id, attempt=i, system=case.system)
         except Exception as exc:  # a provider failure is a failed attempt, not a crashed run
             result.attempts.append(AttemptResult(i, "", [], error=f"{type(exc).__name__}: {exc}"))
             continue

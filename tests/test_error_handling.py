@@ -23,9 +23,11 @@ class FakeLive:
         self.name = name
         self.model = model
         self.calls = []
+        self.systems = {}
 
-    def generate(self, prompt, *, key, attempt=0):
+    def generate(self, prompt, *, key, attempt=0, system=""):
         self.calls.append(key)
+        self.systems[key] = system
         return VERDICT if key.startswith("grader:") else "ok"
 
 
@@ -45,6 +47,12 @@ def test_missing_grader_fixture_control_with_fixture_present_passes():
     provider = StubProvider({"j": ["ok"], "grader:j": [VERDICT]})
     result = run_case(judged_case(), provider, {"provider": ProviderGrader(provider)})
     assert result.passed and all(not a.error for a in result.attempts)
+
+
+def test_system_prompt_goes_to_the_model_under_test_but_not_to_the_judge():
+    live = FakeLive()
+    run_case(judged_case(repeats=1, system="Returns: 30 days."), live, {"provider": ProviderGrader(live)})
+    assert live.systems == {"j": "Returns: 30 days.", "grader:j": ""}
 
 
 def test_record_fixtures_include_grader_entries():

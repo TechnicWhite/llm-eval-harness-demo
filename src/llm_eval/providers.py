@@ -20,8 +20,11 @@ class MissingFixture(KeyError):
 class Provider(Protocol):
     name: str
 
-    def generate(self, prompt: str, *, key: str, attempt: int = 0) -> str:
-        """Return the model text. `key` identifies the case (or grader call) for replay."""
+    def generate(self, prompt: str, *, key: str, attempt: int = 0, system: str = "") -> str:
+        """Return the model text. `key` identifies the case (or grader call) for replay.
+
+        `system` holds the instructions the application gives the model. The stub ignores it.
+        """
 
 
 class StubProvider:
@@ -36,7 +39,7 @@ class StubProvider:
     def from_file(cls, path: Path) -> "StubProvider":
         return cls(json.loads(Path(path).read_text(encoding="utf-8")))
 
-    def generate(self, prompt: str, *, key: str, attempt: int = 0) -> str:
+    def generate(self, prompt: str, *, key: str, attempt: int = 0, system: str = "") -> str:
         responses = self.fixtures.get(key)
         if not responses:
             raise MissingFixture(f"no recorded response for '{key}'")
@@ -73,13 +76,11 @@ class OllamaProvider:
         except (urllib.error.URLError, OSError):
             return False
 
-    def generate(self, prompt: str, *, key: str, attempt: int = 0) -> str:
-        body = _post_json(
-            self.host + "/api/generate",
-            {"model": self.model, "prompt": prompt, "stream": False},
-            {},
-            self.timeout,
-        )
+    def generate(self, prompt: str, *, key: str, attempt: int = 0, system: str = "") -> str:
+        payload = {"model": self.model, "prompt": prompt, "stream": False}
+        if system:
+            payload["system"] = system
+        body = _post_json(self.host + "/api/generate", payload, {}, self.timeout)
         return body["response"]
 
 
@@ -102,14 +103,17 @@ class AnthropicProvider:
     def available() -> bool:
         return bool(os.environ.get("ANTHROPIC_API_KEY"))
 
-    def generate(self, prompt: str, *, key: str, attempt: int = 0) -> str:
+    def generate(self, prompt: str, *, key: str, attempt: int = 0, system: str = "") -> str:
+        payload = {
+            "model": self.model,
+            "max_tokens": self.max_tokens,
+            "messages": [{"role": "user", "content": prompt}],
+        }
+        if system:
+            payload["system"] = system
         body = _post_json(
             self.URL,
-            {
-                "model": self.model,
-                "max_tokens": self.max_tokens,
-                "messages": [{"role": "user", "content": prompt}],
-            },
+            payload,
             {"x-api-key": self._key or "", "anthropic-version": "2023-06-01"},
             self.timeout,
         )
@@ -124,8 +128,8 @@ class RecordingProvider:
         self.name = inner.name
         self.recorded: dict[str, list[str]] = {}
 
-    def generate(self, prompt: str, *, key: str, attempt: int = 0) -> str:
-        text = self.inner.generate(prompt, key=key, attempt=attempt)
+    def generate(self, prompt: str, *, key: str, attempt: int = 0, system: str = "") -> str:
+        text = self.inner.generate(prompt, key=key, attempt=attempt, system=system)
         self.recorded.setdefault(key, []).append(text)
         return text
 

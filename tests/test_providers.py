@@ -7,6 +7,7 @@ import pytest
 
 from llm_eval import providers
 from llm_eval.providers import AnthropicProvider, OllamaProvider, ProviderUnavailable, make_provider
+from llm_eval.runner import run_case
 
 
 class FakeResponse(io.BytesIO):
@@ -55,6 +56,17 @@ def test_ollama_request_shape(monkeypatch):
     assert provider.generate("ping", key="k") == "pong"
     assert captured["url"].endswith("/api/generate")
     assert captured["body"] == {"model": "tiny", "prompt": "ping", "stream": False}
+
+
+def test_suite_system_prompt_reaches_both_live_providers(monkeypatch, all_cases):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-not-real")
+    case = next(c for c in all_cases if c.id == "refund_window")
+    body = {"content": [{"type": "text", "text": "30 days"}], "response": "30 days"}  # answers either provider
+    for provider in (AnthropicProvider(), OllamaProvider(model="tiny")):
+        captured = {}
+        monkeypatch.setattr(providers.urllib.request, "urlopen", fake_urlopen(captured, body))
+        assert run_case(case, provider).passed
+        assert "within 30 days" in captured["body"]["system"]
 
 
 def test_ollama_unavailable_when_daemon_absent(monkeypatch):
