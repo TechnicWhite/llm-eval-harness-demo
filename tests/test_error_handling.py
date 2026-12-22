@@ -9,6 +9,7 @@ from llm_eval.cases import Case
 from llm_eval.cli import main, record_fixtures
 from llm_eval.graders import ProviderGrader
 from llm_eval.providers import StubProvider
+from llm_eval.report import render_report
 from llm_eval.runner import run_case
 
 JUDGED = [{"type": "model_graded", "grader": "provider", "criteria": "polite", "threshold": 0.5}]
@@ -41,6 +42,8 @@ def test_missing_grader_fixture_is_a_failed_attempt_not_a_crash():
     assert not result.passed and result.pass_rate == 0.0
     assert all("MissingFixture" in a.error and a.response == "ok" for a in result.attempts)
     assert "MissingFixture" in result.failure_summary()
+    html = render_report([result])
+    assert "FAIL error: MissingFixture" in html and "provider error" not in html  # the judge failed, not the provider
 
 
 def test_missing_grader_fixture_control_with_fixture_present_passes():

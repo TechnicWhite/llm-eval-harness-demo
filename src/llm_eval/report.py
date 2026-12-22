@@ -66,7 +66,7 @@ def _attempts(result: CaseResult) -> str:
             f'<li>{"pass" if c.passed else "FAIL"} <code>{escape(c.type)}</code>: {escape(c.detail)}</li>'
             for c in a.checks
         )
-        err = f"<li>FAIL provider error: {escape(a.error)}</li>" if a.error else ""
+        err = f"<li>FAIL error: {escape(a.error)}</li>" if a.error else ""
         parts.append(
             f'<div class="attempt {"" if a.passed else "bad"}"><b>Attempt {a.attempt + 1}: '
             f'{"pass" if a.passed else "fail"}</b><pre>{escape(a.response) or "(no response)"}</pre>'
