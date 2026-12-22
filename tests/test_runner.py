@@ -43,10 +43,17 @@ def test_stub_raises_missing_fixture():
         StubProvider({}).generate("p", key="x")
 
 
-def test_provider_grader_parses_json_and_clamps():
-    provider = StubProvider({"grader:c": ['noise {"score": 7, "reason": "great"} tail']})
+def test_provider_grader_parses_json_inside_other_text():
+    provider = StubProvider({"grader:c": ['noise {"score": 0.7, "reason": "great"} tail']})
     grade = ProviderGrader(provider).grade(GradeContext("c", "p", "r"), "crit", {})
-    assert grade.score == 1.0 and grade.reason == "great"
+    assert grade.score == 0.7 and grade.reason == "great"
+
+
+@pytest.mark.parametrize("score", ["7", "-1", "NaN", "Infinity"])
+def test_provider_grader_score_outside_the_scale_is_an_error(score):
+    provider = StubProvider({"grader:c": [f'{{"score": {score}, "reason": "great"}}']})
+    with pytest.raises(ValueError, match="outside"):
+        ProviderGrader(provider).grade(GradeContext("c", "p", "r"), "crit", {})
 
 
 @pytest.mark.parametrize("raw", ["no json here", '{"score": "high"}', "{not json}"])

@@ -108,4 +108,6 @@ class ProviderGrader:
             score = float(data["score"])
         except (ValueError, KeyError, TypeError):
             return Grade(0.0, "grader returned malformed JSON")
-        return Grade(max(0.0, min(1.0, score)), str(data.get("reason", "")))
+        if not 0.0 <= score <= 1.0:  # also true for NaN; a judge that answers 7 is on another scale, not perfect
+            raise ValueError(f"grader score {score} is outside 0 to 1")
+        return Grade(score, str(data.get("reason", "")))
