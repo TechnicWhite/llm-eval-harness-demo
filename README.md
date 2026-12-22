@@ -58,7 +58,7 @@ The command line exits 0 when every case meets its threshold and no case regress
 
 `record` stores the model answers and also the judge answers for provider-graded checks, under `grader:<case id>` keys, so the stub can replay a full run. A grader error (for example a missing `grader:<id>` fixture) is recorded as a failed attempt with the error text, not a crashed run. By default the model under test is also the judge; `--grader-model` picks another model from the same provider for `run`, `baseline` and `record`. The stub ignores it because it replays recorded judge answers.
 
-Nothing in the default path makes a network call. The adapter tests use a fake opener, so they do not either. Live responses vary, so the baseline gate in pytest only runs against the stub provider.
+Nothing in the default path makes a network call. The adapter tests use a fake opener, so they do not either. If a live provider is asked for and is not available, pytest fails instead of skipping. Live responses vary, so the baseline gate in pytest only runs against the stub provider.
 
 ## Testing the harness itself
 

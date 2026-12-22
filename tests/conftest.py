@@ -5,7 +5,7 @@ import pytest
 
 from llm_eval.cases import load_cases
 from llm_eval.graders import ProviderGrader
-from llm_eval.providers import ProviderUnavailable, make_provider
+from llm_eval.providers import make_provider
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES_DIR = ROOT / "cases"
@@ -21,11 +21,8 @@ def pytest_addoption(parser):
 
 @pytest.fixture(scope="session")
 def provider(request):
-    name = request.config.getoption("--eval-provider")
-    try:
-        return make_provider(name, FIXTURES)
-    except ProviderUnavailable as exc:
-        pytest.skip(f"provider '{name}' unavailable: {exc}")
+    # An unavailable provider raises here, so every case errors. A skip would let a run with no live case look green.
+    return make_provider(request.config.getoption("--eval-provider"), FIXTURES)
 
 
 @pytest.fixture(scope="session")

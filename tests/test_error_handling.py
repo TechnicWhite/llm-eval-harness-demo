@@ -2,6 +2,7 @@
 import json
 
 import pytest
+from conftest import ROOT
 
 from llm_eval import cli
 from llm_eval.cases import Case
@@ -80,6 +81,13 @@ def test_cli_record_writes_grader_entries(monkeypatch, tmp_path, one_judged_case
     code = main(["record", "--provider", "ollama", "--cases", str(one_judged_case_dir), "--fixtures", str(out)])
     assert code == 0
     assert set(json.loads(out.read_text(encoding="utf-8"))) == {"j", "grader:j"}
+
+
+@pytest.mark.parametrize("name, expected", [("anthropic", 1), ("typo", 1), ("stub", 0)])  # stub is the control
+def test_pytest_fails_when_the_named_provider_is_unavailable(monkeypatch, name, expected):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    suite = str(ROOT / "tests" / "test_eval_suite.py")
+    assert pytest.main([suite, "-q", "-k", "refund_window", "--eval-provider", name, "-p", "no:cacheprovider"]) == expected
 
 
 def _spy(monkeypatch):
