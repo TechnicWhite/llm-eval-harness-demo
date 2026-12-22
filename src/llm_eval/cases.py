@@ -38,6 +38,12 @@ def _require_one(where: str, given: dict[str, Any], keys: set[str]) -> None:
         raise CaseError(f"{where}: needs at least one of {sorted(keys)}")
 
 
+def _require_lists(where: str, given: dict[str, Any], keys: set[str]) -> None:
+    for key in sorted(keys & set(given)):
+        if not isinstance(given[key], list):
+            raise CaseError(f"{where}: '{key}' must be a list")
+
+
 def _validate_check(case_id: str, check: dict[str, Any]) -> None:
     """A misspelled key would leave a check with nothing to test, and it would always pass."""
     if "type" not in check:
@@ -48,10 +54,14 @@ def _validate_check(case_id: str, check: dict[str, Any]) -> None:
     needed, optional = CHECK_KEYS[kind]
     _reject_unknown(f"{case_id}: {kind}", check, needed | optional | {"type"})
     _require_one(f"{case_id}: {kind}", check, needed)
+    _require_lists(f"{case_id}: {kind}", check, {"values", "patterns"})
     if kind == "model_graded" and check.get("grader", "rubric") == "rubric":
         params = check.get("params") or {}
         _reject_unknown(f"{case_id}: rubric params", params, RUBRIC_KEYS)
         _require_one(f"{case_id}: rubric params", params, RUBRIC_KEYS)
+        _require_lists(f"{case_id}: rubric params", params, RUBRIC_KEYS)
+        if not all(isinstance(group, list) for group in params.get("expect_any") or []):
+            raise CaseError(f"{case_id}: rubric params: each 'expect_any' group must be a list")
 
 
 @dataclass(frozen=True)

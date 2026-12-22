@@ -91,6 +91,8 @@ def test_case_validation():
     {"type": "model_graded", "grader": "rubric", "params": {}},
     {"type": "model_graded", "params": {"expect_anny": [["sorry"]]}},
     {"type": "regexp", "pattern": "x"},
+    {"type": "contains", "values": "refund"},  # text would be read letter by letter
+    {"type": "model_graded", "params": {"expect_any": ["sorry"]}},  # each group is a list
 ])
 def test_misspelled_or_empty_check_is_rejected(check):
     with pytest.raises(CaseError):
