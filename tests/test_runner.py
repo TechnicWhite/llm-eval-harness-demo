@@ -1,3 +1,5 @@
+import json
+
 from llm_eval.cases import Case, CaseError, load_cases
 from llm_eval.graders import GradeContext, ProviderGrader
 from llm_eval.providers import MissingFixture, StubProvider
@@ -60,6 +62,25 @@ def test_case_validation():
         Case(id="x", prompt="p", checks=CHECK, min_pass_rate=0)
     with pytest.raises(CaseError):
         Case(id="x", prompt="p", checks=CHECK, repeats=0)
+
+
+@pytest.mark.parametrize("check", [
+    {"type": "forbidden", "value": "secret"},  # the key is `values`
+    {"type": "length", "max_word": 1},  # the key is `max_words`
+    {"type": "length"},
+    {"type": "model_graded", "grader": "rubric", "params": {}},
+    {"type": "model_graded", "params": {"expect_anny": [["sorry"]]}},
+    {"type": "regexp", "pattern": "x"},
+])
+def test_misspelled_or_empty_check_is_rejected(check):
+    with pytest.raises(CaseError):
+        Case(id="x", prompt="p", checks=[check])
+
+
+def test_misspelled_case_field_is_rejected_at_load(tmp_path):
+    (tmp_path / "a.json").write_text(json.dumps([{"id": "a", "prompt": "p", "checks": CHECK, "repeat": 5}]), encoding="utf-8")
+    with pytest.raises(CaseError, match="repeat"):
+        load_cases(tmp_path)
 
 
 def test_loader_reads_json_and_rejects_duplicates(tmp_path):

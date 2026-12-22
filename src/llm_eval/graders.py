@@ -69,7 +69,7 @@ class RubricGrader:
             return Grade(0.0, f"banned phrase present: {banned[0]!r}")
         groups = params.get("expect_any", [])
         if not groups:
-            return Grade(1.0, "no rubric groups configured")
+            return Grade(1.0, "no banned phrase present")  # a rubric with only `banned`; an empty one is rejected at load
         missed = [g for g in groups if not any(p.lower() in text for p in g)]
         score = (len(groups) - len(missed)) / len(groups)
         reason = "all rubric groups satisfied" if not missed else f"missing one of {missed[0]}"

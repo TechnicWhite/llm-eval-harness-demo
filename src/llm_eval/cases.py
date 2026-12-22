@@ -13,6 +13,47 @@ class CaseError(ValueError):
     """Raised when a case file is malformed."""
 
 
+CASE_KEYS = {"id", "prompt", "checks", "tags", "repeats", "min_pass_rate", "description"}
+
+# For each check type: it needs at least one key from the first set and may also have those in the second.
+CHECK_KEYS: dict[str, tuple[set[str], set[str]]] = {
+    "regex": ({"pattern"}, {"ignore_case"}),
+    "contains": ({"value", "values"}, set()),
+    "forbidden": ({"values", "patterns"}, set()),
+    "json_schema": ({"schema"}, set()),
+    "length": ({"min_words", "max_words"}, set()),
+    "model_graded": ({"grader", "params"}, {"criteria", "threshold"}),
+}
+RUBRIC_KEYS = {"expect_any", "banned"}
+
+
+def _reject_unknown(where: str, given: dict[str, Any], allowed: set[str]) -> None:
+    unknown = set(given) - allowed
+    if unknown:
+        raise CaseError(f"{where}: unknown {sorted(unknown)}, allowed {sorted(allowed)}")
+
+
+def _require_one(where: str, given: dict[str, Any], keys: set[str]) -> None:
+    if all(given.get(k) in (None, "", [], {}) for k in keys):
+        raise CaseError(f"{where}: needs at least one of {sorted(keys)}")
+
+
+def _validate_check(case_id: str, check: dict[str, Any]) -> None:
+    """A misspelled key would leave a check with nothing to test, and it would always pass."""
+    if "type" not in check:
+        raise CaseError(f"{case_id}: every check needs a 'type'")
+    kind = check["type"]
+    if kind not in CHECK_KEYS:
+        raise CaseError(f"{case_id}: unknown check type '{kind}'")
+    needed, optional = CHECK_KEYS[kind]
+    _reject_unknown(f"{case_id}: {kind}", check, needed | optional | {"type"})
+    _require_one(f"{case_id}: {kind}", check, needed)
+    if kind == "model_graded" and check.get("grader", "rubric") == "rubric":
+        params = check.get("params") or {}
+        _reject_unknown(f"{case_id}: rubric params", params, RUBRIC_KEYS)
+        _require_one(f"{case_id}: rubric params", params, RUBRIC_KEYS)
+
+
 @dataclass(frozen=True)
 class Case:
     id: str
@@ -33,11 +74,11 @@ class Case:
         if not self.checks:
             raise CaseError(f"{self.id}: at least one check is required")
         for check in self.checks:
-            if "type" not in check:
-                raise CaseError(f"{self.id}: every check needs a 'type'")
+            _validate_check(self.id, check)
 
 
 def _from_dict(raw: dict[str, Any], source: str) -> Case:
+    _reject_unknown(f"{source}: case {raw.get('id')}", raw, CASE_KEYS)
     try:
         return Case(
             id=str(raw["id"]),

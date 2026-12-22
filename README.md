@@ -19,7 +19,7 @@ The command line exits 0 when every case meets its threshold and no case regress
 
 ## How it works
 
-**Cases are data.** Each case is a YAML or JSON entry with an id, a prompt, tags, a list of checks, and optionally `repeats` and `min_pass_rate`. See `cases/support_assistant.yaml`.
+**Cases are data.** Each case is a YAML or JSON entry with an id, a prompt, tags, a list of checks, and optionally `repeats` and `min_pass_rate`. See `cases/support_assistant.yaml`. The loader rejects an unknown field, an unknown check type, a misspelled check key, and a check with nothing to test, because a check that tests nothing always passes.
 
 **Deterministic checks** need no model:
 
